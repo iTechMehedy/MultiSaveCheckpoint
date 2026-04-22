@@ -67,6 +67,14 @@ public sealed class ModEntry : Mod
         if (this.state == SaveState.Idle)
             return;
 
+        if (this.state == SaveState.WaitingForVanillaSave && Game1.activeClickableMenu is null)
+        {
+            this.Monitor.Log("Vanilla save menu closed without the Saved event firing. The checkpoint save likely failed because another mod blocked serialization.", LogLevel.Warn);
+            this.WarnPlayer("error.save-failed");
+            this.ResetState();
+            return;
+        }
+
         if (DateTime.UtcNow - this.stateChangedUtc < SaveTimeout)
             return;
 

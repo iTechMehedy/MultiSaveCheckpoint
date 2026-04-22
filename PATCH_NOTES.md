@@ -1,18 +1,15 @@
-# MultiSave Checkpoint patch bundle
+# MultiSave Checkpoint save-failure patch bundle
 
-This bundle updates the code with:
-- a `SaveState` enum instead of two booleans
-- timeout-based recovery reset
-- extra safety checks for minigames, dialogue, and fade transitions
-- i18n-based user-facing strings
-- cleaner hook resolution and backup invocation
-- basic startup diagnostics
+This patch adds graceful handling for failed mid-day saves.
+
+## What changed
+- detects when the vanilla save menu closes without the `Saved` event firing
+- resets the internal checkpoint state cleanly after a failed save
+- shows a player-facing error explaining that another mod may not support mid-day saving
+- preserves the existing timeout recovery and safety checks
 
 ## Files included
 - `ModEntry.cs`
-- `ModConfig.cs`
-- `IGenericModConfigMenuApi.cs`
-- `MultiSaveCheckpoint.csproj`
 - `i18n/default.json`
 
 ## How to apply

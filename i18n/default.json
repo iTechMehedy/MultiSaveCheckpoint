@@ -19,5 +19,6 @@
   "error.multisave-hook-missing": "Checkpoint save failed: Multi Save hook not found.",
   "error.open-save-menu": "Checkpoint save failed. Check the SMAPI log.",
   "error.multisave-backup": "Checkpoint save finished, but the Multi Save backup failed.",
-  "error.timeout": "Checkpoint save timed out and was reset."
+  "error.timeout": "Checkpoint save timed out and was reset.",
+  "error.save-failed": "Checkpoint save failed. Another mod may not support mid-day saving."
 }
