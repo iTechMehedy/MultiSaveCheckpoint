@@ -1,0 +1,19 @@
+{
+  "Name": "MultiSave Checkpoint",
+  "Author": "OpenAI",
+  "Version": "0.2.1",
+  "Description": "Press a hotkey to open the game's normal save screen, then create a Multi Save - Continued checkpoint right after the save finishes. This mod only saves; it does not load.",
+  "UniqueID": "OpenAI.MultiSaveCheckpoint",
+  "EntryDll": "MultiSaveCheckpoint.dll",
+  "MinimumApiVersion": "4.1.0",
+  "Dependencies": [
+    {
+      "UniqueID": "recon88.MultiSave",
+      "IsRequired": true
+    },
+    {
+      "UniqueID": "spacechase0.GenericModConfigMenu",
+      "IsRequired": false
+    }
+  ]
+}
