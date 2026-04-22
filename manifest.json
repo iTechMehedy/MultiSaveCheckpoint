@@ -1,15 +1,19 @@
 {
   "Name": "MultiSave Checkpoint",
-  "Author": "OpenAI",
-  "Version": "0.2.1",
-  "Description": "Press a hotkey to open the game's normal save screen, then create a Multi Save - Continued checkpoint right after the save finishes. This mod only saves; it does not load.",
-  "UniqueID": "OpenAI.MultiSaveCheckpoint",
+  "Author": "NoobSama101",
+  "Version": "%ProjectVersion%",
+  "Description": "Create a daytime checkpoint save, then ask Multi Save - Continued to create a backup save point.",
+  "UniqueID": "NoobSama101.MultiSaveCheckpoint",
   "EntryDll": "MultiSaveCheckpoint.dll",
-  "MinimumApiVersion": "4.1.0",
+  "MinimumApiVersion": "4.0.0",
+  "UpdateKeys": [
+        "Nexus:45258"
+    ],
   "Dependencies": [
     {
       "UniqueID": "recon88.MultiSave",
-      "IsRequired": true
+      "IsRequired": true,
+      "MinimumVersion": "1.0.5"
     },
     {
       "UniqueID": "spacechase0.GenericModConfigMenu",
