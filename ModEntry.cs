@@ -16,6 +16,7 @@ public sealed class ModEntry : Mod
 
     private static readonly TimeSpan ButtonCooldown = TimeSpan.FromSeconds(1.5);
     private static readonly TimeSpan SaveTimeout = TimeSpan.FromSeconds(20);
+    private const int SaveFailureGraceTicks = 5;
 
     private enum SaveState
     {
@@ -31,6 +32,7 @@ public sealed class ModEntry : Mod
     private SaveState state = SaveState.Idle;
     private DateTime stateChangedUtc = DateTime.MinValue;
     private DateTime lastButtonPressedUtc = DateTime.MinValue;
+    private int saveMenuClosedTicks = 0;
 
     public override void Entry(IModHelper helper)
     {
@@ -67,12 +69,29 @@ public sealed class ModEntry : Mod
         if (this.state == SaveState.Idle)
             return;
 
-        if (this.state == SaveState.WaitingForVanillaSave && Game1.activeClickableMenu is null)
+        if (this.state == SaveState.WaitingForVanillaSave)
         {
-            this.Monitor.Log("Vanilla save menu closed without the Saved event firing. The checkpoint save likely failed because another mod blocked serialization.", LogLevel.Warn);
-            this.WarnPlayer("error.save-failed");
-            this.ResetState();
-            return;
+            if (Game1.activeClickableMenu is null)
+            {
+                this.saveMenuClosedTicks++;
+
+                if (this.saveMenuClosedTicks > SaveFailureGraceTicks)
+                {
+                    this.Monitor.Log(
+                        "Vanilla save menu closed and the Saved event did not fire within the grace period. " +
+                        "The checkpoint save likely failed because another mod blocked serialization.",
+                        LogLevel.Warn
+                    );
+
+                    this.WarnPlayer("error.save-failed");
+                    this.ResetState();
+                    return;
+                }
+            }
+            else
+            {
+                this.saveMenuClosedTicks = 0;
+            }
         }
 
         if (DateTime.UtcNow - this.stateChangedUtc < SaveTimeout)
@@ -170,6 +189,7 @@ public sealed class ModEntry : Mod
 
             Game1.activeClickableMenu = clickableMenu;
             this.SetState(SaveState.WaitingForVanillaSave);
+            this.saveMenuClosedTicks = 0;
 
             this.ShowPlayer("message.saving");
             this.Monitor.Log("Opened the vanilla save menu for a checkpoint save.", LogLevel.Info);
@@ -308,6 +328,9 @@ public sealed class ModEntry : Mod
     {
         this.state = newState;
         this.stateChangedUtc = DateTime.UtcNow;
+
+        if (newState != SaveState.WaitingForVanillaSave)
+            this.saveMenuClosedTicks = 0;
     }
 
     private void ResetState()
