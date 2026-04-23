@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using StardewModdingAPI;
@@ -17,6 +18,16 @@ public sealed class ModEntry : Mod
     private static readonly TimeSpan ButtonCooldown = TimeSpan.FromSeconds(1.5);
     private static readonly TimeSpan SaveTimeout = TimeSpan.FromSeconds(20);
     private const int SaveFailureGraceTicks = 5;
+
+    private static readonly HashSet<string> KnownIncompatibleModNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Unlockable Bundles"
+    };
+
+    private static readonly HashSet<string> KnownIncompatibleRuntimeTypeNames = new(StringComparer.Ordinal)
+    {
+        "FarmTypeManager.Monsters.MummyFTM"
+    };
 
     private enum SaveState
     {
@@ -156,6 +167,30 @@ public sealed class ModEntry : Mod
             return;
         }
 
+        string? incompatibleModName = this.GetKnownIncompatibleLoadedModName();
+        if (incompatibleModName is not null)
+        {
+            this.Monitor.Log(
+                $"Checkpoint saving was blocked because the loaded mod '{incompatibleModName}' is known to break mid-day save serialization.",
+                LogLevel.Warn
+            );
+
+            this.WarnPlayer("error.known-incompatible-mod");
+            return;
+        }
+
+        string? incompatibleRuntimeType = this.GetKnownIncompatibleRuntimeTypeName();
+        if (incompatibleRuntimeType is not null)
+        {
+            this.Monitor.Log(
+                $"Checkpoint saving was blocked because the current world contains the known incompatible runtime type '{incompatibleRuntimeType}'.",
+                LogLevel.Warn
+            );
+
+            this.WarnPlayer("error.known-incompatible-runtime");
+            return;
+        }
+
         this.ResolveHooks();
 
         if (this.saveMenuType is null)
@@ -247,6 +282,32 @@ public sealed class ModEntry : Mod
         return true;
     }
 
+    private string? GetKnownIncompatibleLoadedModName()
+    {
+        foreach (IManifest manifest in this.Helper.ModRegistry.GetAll().Select(mod => mod.Manifest))
+        {
+            if (KnownIncompatibleModNames.Contains(manifest.Name))
+                return manifest.Name;
+        }
+
+        return null;
+    }
+
+    private string? GetKnownIncompatibleRuntimeTypeName()
+    {
+        foreach (GameLocation location in Game1.locations)
+        {
+            foreach (NPC character in location.characters)
+            {
+                string? fullName = character.GetType().FullName;
+                if (fullName is not null && KnownIncompatibleRuntimeTypeNames.Contains(fullName))
+                    return fullName;
+            }
+        }
+
+        return null;
+    }
+
     private void ResolveHooks()
     {
         this.ResolveSaveMenuType();
@@ -311,12 +372,21 @@ public sealed class ModEntry : Mod
     {
         bool gmcmLoaded = this.Helper.ModRegistry.Get(GmcmUniqueId) is not null;
         bool multiSaveLoaded = this.Helper.ModRegistry.Get(MultiSaveUniqueId) is not null;
+        string? incompatibleModName = this.GetKnownIncompatibleLoadedModName();
 
         this.Monitor.Log($"{this.ModManifest.Name} {this.ModManifest.Version} loaded.", LogLevel.Info);
         this.Monitor.Log($"GMCM detected: {gmcmLoaded}", LogLevel.Trace);
         this.Monitor.Log($"Multi Save - Continued detected: {multiSaveLoaded}", LogLevel.Trace);
         this.Monitor.Log($"Save menu resolved: {this.saveMenuType is not null}", LogLevel.Trace);
         this.Monitor.Log($"Multi Save backup hook resolved: {this.multiSaveBackupMethod is not null}", LogLevel.Trace);
+
+        if (incompatibleModName is not null)
+        {
+            this.Monitor.Log(
+                $"Known incompatible mod detected for mid-day checkpoint saving: {incompatibleModName}. Checkpoint hotkey will be blocked while it is installed.",
+                LogLevel.Warn
+            );
+        }
     }
 
     private string T(string key)

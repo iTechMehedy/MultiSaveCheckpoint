@@ -20,5 +20,7 @@
   "error.open-save-menu": "Checkpoint save failed. Check the SMAPI log.",
   "error.multisave-backup": "Checkpoint save finished, but the Multi Save backup failed.",
   "error.timeout": "Checkpoint save timed out and was reset.",
-  "error.save-failed": "Checkpoint save failed. Another mod may not support mid-day saving."
+  "error.save-failed": "Checkpoint save failed. Another mod may not support mid-day saving.",
+  "error.known-incompatible-mod": "Checkpoint saving is blocked because a known incompatible mod is installed.",
+  "error.known-incompatible-runtime": "Checkpoint saving is blocked because the current world contains a known incompatible runtime object."
 }
