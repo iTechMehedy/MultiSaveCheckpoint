@@ -30,13 +30,12 @@ internal sealed class MultiSaveIntegration
         this.backupMethod = multiSaveType?.GetMethod("SaveBackup", BindingFlags.NonPublic | BindingFlags.Static);
     }
 
-    public bool TryCreateBackup()
+    public void CreateBackup()
     {
         if (this.backupMethod is null)
-            return false;
+            throw new InvalidOperationException("Multi Save - Continued backup method has not been resolved.");
 
         this.backupMethod.Invoke(obj: null, parameters: Array.Empty<object>());
-        return true;
     }
 
     public void LogDiagnostics()
