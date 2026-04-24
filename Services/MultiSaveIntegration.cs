@@ -1,0 +1,47 @@
+using System.Reflection;
+using MultiSaveCheckpoint.Infrastructure;
+using StardewModdingAPI;
+
+namespace MultiSaveCheckpoint.Services;
+
+internal sealed class MultiSaveIntegration
+{
+    private readonly IModRegistry modRegistry;
+    private readonly IMonitor monitor;
+
+    private MethodInfo? backupMethod;
+
+    public MultiSaveIntegration(IModRegistry modRegistry, IMonitor monitor)
+    {
+        this.modRegistry = modRegistry;
+        this.monitor = monitor;
+    }
+
+    public bool IsLoaded => this.modRegistry.Get(ModConstants.MultiSaveUniqueId) is not null;
+    public bool HasBackupHook => this.backupMethod is not null;
+
+    public void Resolve()
+    {
+        Type? multiSaveType = AppDomain.CurrentDomain
+            .GetAssemblies()
+            .Select(assembly => assembly.GetType(ModConstants.MultiSaveTypeName, throwOnError: false))
+            .FirstOrDefault(type => type is not null);
+
+        this.backupMethod = multiSaveType?.GetMethod("SaveBackup", BindingFlags.NonPublic | BindingFlags.Static);
+    }
+
+    public bool TryCreateBackup()
+    {
+        if (this.backupMethod is null)
+            return false;
+
+        this.backupMethod.Invoke(obj: null, parameters: Array.Empty<object>());
+        return true;
+    }
+
+    public void LogDiagnostics()
+    {
+        this.monitor.Log($"Multi Save - Continued detected: {this.IsLoaded}", LogLevel.Trace);
+        this.monitor.Log($"Multi Save backup hook resolved: {this.HasBackupHook}", LogLevel.Trace);
+    }
+}
