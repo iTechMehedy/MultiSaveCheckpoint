@@ -15,6 +15,7 @@ internal sealed class CheckpointWorkflow
     private readonly CheckpointStartGuard guard;
     private readonly MultiSaveIntegration multiSave;
     private readonly SaveMenuLauncher saveMenu;
+    private readonly Func<ModConfig> getConfig;
 
     private CheckpointState state = CheckpointState.Idle;
     private DateTime stateStartedUtc = DateTime.MinValue;
@@ -27,7 +28,8 @@ internal sealed class CheckpointWorkflow
         PlayerNotifier notifier,
         CheckpointStartGuard guard,
         MultiSaveIntegration multiSave,
-        SaveMenuLauncher saveMenu)
+        SaveMenuLauncher saveMenu,
+        Func<ModConfig> getConfig)
     {
         this.monitor = monitor;
         this.modRegistry = modRegistry;
@@ -35,10 +37,17 @@ internal sealed class CheckpointWorkflow
         this.guard = guard;
         this.multiSave = multiSave;
         this.saveMenu = saveMenu;
+        this.getConfig = getConfig;
     }
 
     public void TryStart()
     {
+        if (!this.getConfig().EnableMod)
+        {
+            this.monitor.Log("[MSC-PRE-013] Checkpoint start blocked because the mod is disabled in config.", LogLevel.Trace);
+            return;
+        }
+
         if (this.state != CheckpointState.Idle)
         {
             this.monitor.Log(
@@ -71,6 +80,14 @@ internal sealed class CheckpointWorkflow
         if (this.state == CheckpointState.Idle)
             return;
 
+        if (!this.getConfig().EnableMod)
+        {
+            this.monitor.Log("[MSC-STATE-002] Active checkpoint workflow canceled because the mod was disabled in config.", LogLevel.Warn);
+            this.notifier.Warn("error.mod-disabled");
+            this.Reset();
+            return;
+        }
+
         this.UpdateTrackedSaveMenuLifecycle();
 
         if (this.TryFinalizeCompletedSave())
@@ -80,11 +97,12 @@ internal sealed class CheckpointWorkflow
             return;
 
         TimeSpan elapsed = DateTime.UtcNow - this.stateStartedUtc;
-        if (elapsed < ModConstants.SaveTimeout)
+        TimeSpan saveTimeout = this.getConfig().SaveTimeout;
+        if (elapsed < saveTimeout)
             return;
 
         this.monitor.Log(
-            $"[MSC-SAVE-003] Checkpoint timeout. State='{this.state}', ElapsedMs={(int)elapsed.TotalMilliseconds}, TimeoutMs={(int)ModConstants.SaveTimeout.TotalMilliseconds}, SaveFolder='{DiagnosticContext.CurrentSaveFolder}'. Resetting workflow state.",
+            $"[MSC-SAVE-003] Checkpoint timeout. State='{this.state}', ElapsedMs={(int)elapsed.TotalMilliseconds}, TimeoutMs={(int)saveTimeout.TotalMilliseconds}, SaveFolder='{DiagnosticContext.CurrentSaveFolder}'. Resetting workflow state.",
             LogLevel.Warn
         );
         this.notifier.Warn("error.timeout");
@@ -93,6 +111,9 @@ internal sealed class CheckpointWorkflow
 
     public void OnVanillaSaveCompleted()
     {
+        if (!this.getConfig().EnableMod)
+            return;
+
         if (this.state != CheckpointState.WaitingForVanillaSave || this.currentSaveSession is null)
         {
             this.monitor.Log(
@@ -123,6 +144,7 @@ internal sealed class CheckpointWorkflow
 
     public void LogStartupDetails(string modName, string modVersion)
     {
+        ModConfig config = this.getConfig();
         bool gmcmLoaded = this.modRegistry.Get(ModConstants.GmcmUniqueId) is not null;
         string? incompatibleModLabel = this.guard.GetKnownIncompatibleLoadedModLabel();
 
@@ -132,15 +154,21 @@ internal sealed class CheckpointWorkflow
         this.multiSave.LogDiagnostics();
         this.monitor.Log($"[MSC-INIT-006] Current save folder: '{DiagnosticContext.CurrentSaveFolder}'", LogLevel.Trace);
         this.monitor.Log(
-            $"[MSC-INIT-007] Runtime guard configured. KnownIncompatibleMods={this.guard.KnownIncompatibleModCount}, KnownIncompatibleRuntimeTypes={this.guard.KnownIncompatibleRuntimeTypeCount}, SaveCompletionGraceMs={(int)ModConstants.SaveCompletionGracePeriod.TotalMilliseconds}.",
+            $"[MSC-INIT-007] Runtime guard configured. Enabled={config.EnableMod}, KnownIncompatibleMods={this.guard.KnownIncompatibleModCount}, KnownIncompatibleRuntimeTypes={this.guard.KnownIncompatibleRuntimeTypeCount}, BlockKnownIncompatibleMods={config.BlockKnownIncompatibleMods}, BlockKnownIncompatibleRuntimeObjects={config.BlockKnownIncompatibleRuntimeObjects}, ButtonCooldownMs={(int)config.ButtonCooldown.TotalMilliseconds}, SaveTimeoutMs={(int)config.SaveTimeout.TotalMilliseconds}, SaveCompletionGraceMs={(int)config.SaveCompletionGracePeriod.TotalMilliseconds}.",
             LogLevel.Trace
         );
 
-        if (incompatibleModLabel is null)
+        if (!config.EnableMod)
+        {
+            this.monitor.Log("[MSC-INIT-009] Mod is disabled in config. Hotkey will be ignored until EnableMod is set to true.", LogLevel.Info);
+            return;
+        }
+
+        if (!config.BlockKnownIncompatibleMods || incompatibleModLabel is null)
             return;
 
         this.monitor.Log(
-            $"[MSC-INIT-008] Known incompatible mod detected at startup. Mod='{incompatibleModLabel}'. Checkpoint hotkey will be blocked while it is installed.",
+            $"[MSC-INIT-008] Known incompatible mod detected at startup. Mod='{incompatibleModLabel}'. Checkpoint hotkey will be blocked while it is installed unless BlockKnownIncompatibleMods is disabled.",
             LogLevel.Warn
         );
     }
@@ -293,12 +321,13 @@ internal sealed class CheckpointWorkflow
         if (!this.currentSaveSession.HasClosed)
             return false;
 
+        TimeSpan gracePeriod = this.getConfig().SaveCompletionGracePeriod;
         TimeSpan elapsedSinceClose = DateTime.UtcNow - this.currentSaveSession.MenuClosedUtc!.Value;
-        if (elapsedSinceClose < ModConstants.SaveCompletionGracePeriod)
+        if (elapsedSinceClose < gracePeriod)
             return false;
 
         this.monitor.Log(
-            $"[MSC-SAVE-004] Tracked SaveGameMenu closed but no Saved event arrived in time. GraceMs={(int)ModConstants.SaveCompletionGracePeriod.TotalMilliseconds}, ElapsedSinceCloseMs={(int)elapsedSinceClose.TotalMilliseconds}, SaveFolder='{DiagnosticContext.CurrentSaveFolder}'. Common causes: save serialization failed, another mod aborted saving, or the menu was closed unexpectedly.",
+            $"[MSC-SAVE-004] Tracked SaveGameMenu closed but no Saved event arrived in time. GraceMs={(int)gracePeriod.TotalMilliseconds}, ElapsedSinceCloseMs={(int)elapsedSinceClose.TotalMilliseconds}, SaveFolder='{DiagnosticContext.CurrentSaveFolder}'. Common causes: save serialization failed, another mod aborted saving, or the menu was closed unexpectedly.",
             LogLevel.Warn
         );
 
@@ -309,7 +338,7 @@ internal sealed class CheckpointWorkflow
 
     private bool IsCoolingDown()
     {
-        return DateTime.UtcNow - this.lastStartedUtc < ModConstants.ButtonCooldown;
+        return DateTime.UtcNow - this.lastStartedUtc < this.getConfig().ButtonCooldown;
     }
 
     private void SetState(CheckpointState newState)

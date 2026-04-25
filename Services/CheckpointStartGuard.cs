@@ -20,11 +20,13 @@ internal sealed class CheckpointStartGuard
 
     private readonly IModHelper helper;
     private readonly IMonitor monitor;
+    private readonly Func<ModConfig> getConfig;
 
-    public CheckpointStartGuard(IModHelper helper, IMonitor monitor)
+    public CheckpointStartGuard(IModHelper helper, IMonitor monitor, Func<ModConfig> getConfig)
     {
         this.helper = helper;
         this.monitor = monitor;
+        this.getConfig = getConfig;
     }
 
     public int KnownIncompatibleModCount => KnownIncompatibleMods.Length;
@@ -33,6 +35,7 @@ internal sealed class CheckpointStartGuard
     public bool CanStart(out string errorKey)
     {
         errorKey = string.Empty;
+        ModConfig config = this.getConfig();
 
         if (!Context.IsMainPlayer)
             return this.BlockedBy("error.host-only", "[MSC-PRE-005] Checkpoint start blocked. In multiplayer, only the host/main player can create checkpoint saves.", out errorKey);
@@ -52,13 +55,19 @@ internal sealed class CheckpointStartGuard
         if (Game1.eventUp || Game1.CurrentEvent is not null)
             return this.BlockedBy("error.event", $"[MSC-PRE-010] Checkpoint start blocked. Event is active. EventUp={Game1.eventUp}, CurrentEventPresent={Game1.CurrentEvent is not null}.", out errorKey);
 
-        string? incompatibleModLabel = this.GetKnownIncompatibleLoadedModLabel();
-        if (incompatibleModLabel is not null)
-            return this.BlockedBy("error.known-incompatible-mod", $"[MSC-PRE-011] Checkpoint start blocked. Loaded mod is known to break mid-day save serialization. Mod='{incompatibleModLabel}'.", out errorKey);
+        if (config.BlockKnownIncompatibleMods)
+        {
+            string? incompatibleModLabel = this.GetKnownIncompatibleLoadedModLabel();
+            if (incompatibleModLabel is not null)
+                return this.BlockedBy("error.known-incompatible-mod", $"[MSC-PRE-011] Checkpoint start blocked. Loaded mod is known to break mid-day save serialization. Mod='{incompatibleModLabel}'.", out errorKey);
+        }
 
-        string? incompatibleRuntimeType = this.GetKnownIncompatibleRuntimeTypeName();
-        if (incompatibleRuntimeType is not null)
-            return this.BlockedBy("error.known-incompatible-runtime", $"[MSC-PRE-012] Checkpoint start blocked. Current world contains a known incompatible runtime object. Type='{incompatibleRuntimeType}'.", out errorKey);
+        if (config.BlockKnownIncompatibleRuntimeObjects)
+        {
+            string? incompatibleRuntimeType = this.GetKnownIncompatibleRuntimeTypeName();
+            if (incompatibleRuntimeType is not null)
+                return this.BlockedBy("error.known-incompatible-runtime", $"[MSC-PRE-012] Checkpoint start blocked. Current world contains a known incompatible runtime object. Type='{incompatibleRuntimeType}'.", out errorKey);
+        }
 
         this.monitor.Log($"[MSC-PRE-000] Checkpoint preflight passed. SaveFolder='{DiagnosticContext.CurrentSaveFolder}'.", LogLevel.Trace);
         return true;

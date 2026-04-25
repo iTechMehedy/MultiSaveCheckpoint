@@ -40,6 +40,14 @@ internal sealed class GmcmRegistrar
         gmcm.AddSectionTitle(this.manifest, () => this.T("gmcm.section-title"));
         gmcm.AddParagraph(this.manifest, () => this.T("gmcm.paragraph"));
 
+        gmcm.AddBoolOption(
+            mod: this.manifest,
+            getValue: () => this.getConfig().EnableMod,
+            setValue: value => this.getConfig().EnableMod = value,
+            name: () => this.T("gmcm.option.enable-mod.name"),
+            tooltip: () => this.T("gmcm.option.enable-mod.tooltip")
+        );
+
         gmcm.AddKeybindList(
             mod: this.manifest,
             getValue: () => this.getConfig().SaveKey,
@@ -54,6 +62,60 @@ internal sealed class GmcmRegistrar
             setValue: value => this.getConfig().ShowHudMessages = value,
             name: () => this.T("gmcm.option.show-hud.name"),
             tooltip: () => this.T("gmcm.option.show-hud.tooltip")
+        );
+
+        gmcm.AddSectionTitle(this.manifest, () => this.T("gmcm.advanced-section-title"));
+
+        gmcm.AddBoolOption(
+            mod: this.manifest,
+            getValue: () => this.getConfig().BlockKnownIncompatibleMods,
+            setValue: value => this.getConfig().BlockKnownIncompatibleMods = value,
+            name: () => this.T("gmcm.option.block-incompatible-mods.name"),
+            tooltip: () => this.T("gmcm.option.block-incompatible-mods.tooltip")
+        );
+
+        gmcm.AddBoolOption(
+            mod: this.manifest,
+            getValue: () => this.getConfig().BlockKnownIncompatibleRuntimeObjects,
+            setValue: value => this.getConfig().BlockKnownIncompatibleRuntimeObjects = value,
+            name: () => this.T("gmcm.option.block-runtime-objects.name"),
+            tooltip: () => this.T("gmcm.option.block-runtime-objects.tooltip")
+        );
+
+        gmcm.AddNumberOption(
+            mod: this.manifest,
+            getValue: () => this.getConfig().ButtonCooldownMilliseconds,
+            setValue: value => this.getConfig().ButtonCooldownMilliseconds = value,
+            name: () => this.T("gmcm.option.button-cooldown.name"),
+            tooltip: () => this.T("gmcm.option.button-cooldown.tooltip"),
+            min: 250,
+            max: 10000,
+            interval: 250,
+            formatValue: value => $"{value} ms"
+        );
+
+        gmcm.AddNumberOption(
+            mod: this.manifest,
+            getValue: () => this.getConfig().SaveTimeoutSeconds,
+            setValue: value => this.getConfig().SaveTimeoutSeconds = value,
+            name: () => this.T("gmcm.option.save-timeout.name"),
+            tooltip: () => this.T("gmcm.option.save-timeout.tooltip"),
+            min: 5,
+            max: 120,
+            interval: 5,
+            formatValue: value => $"{value}s"
+        );
+
+        gmcm.AddNumberOption(
+            mod: this.manifest,
+            getValue: () => this.getConfig().SaveCompletionGraceMilliseconds,
+            setValue: value => this.getConfig().SaveCompletionGraceMilliseconds = value,
+            name: () => this.T("gmcm.option.save-grace.name"),
+            tooltip: () => this.T("gmcm.option.save-grace.tooltip"),
+            min: 250,
+            max: 10000,
+            interval: 250,
+            formatValue: value => $"{value} ms"
         );
     }
 

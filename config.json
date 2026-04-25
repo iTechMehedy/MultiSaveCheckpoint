@@ -1,4 +1,10 @@
 {
+  "EnableMod": true,
   "SaveKey": "F6",
-  "ShowHudMessages": true
+  "ShowHudMessages": true,
+  "BlockKnownIncompatibleMods": true,
+  "BlockKnownIncompatibleRuntimeObjects": true,
+  "ButtonCooldownMilliseconds": 1500,
+  "SaveTimeoutSeconds": 20,
+  "SaveCompletionGraceMilliseconds": 900
 }

@@ -19,7 +19,7 @@ public sealed class ModEntry : Mod
             translate: this.Translate
         );
 
-        CheckpointStartGuard guard = new(helper, this.Monitor);
+        CheckpointStartGuard guard = new(helper, this.Monitor, getConfig: () => this.config);
         MultiSaveIntegration multiSave = new(helper.ModRegistry, this.Monitor);
         SaveMenuLauncher saveMenu = new(this.Monitor);
 
@@ -29,7 +29,8 @@ public sealed class ModEntry : Mod
             notifier: notifier,
             guard: guard,
             multiSave: multiSave,
-            saveMenu: saveMenu
+            saveMenu: saveMenu,
+            getConfig: () => this.config
         );
 
         this.gmcm = new GmcmRegistrar(
@@ -80,6 +81,12 @@ public sealed class ModEntry : Mod
     {
         if (!Context.IsWorldReady || !this.config.SaveKey.JustPressed())
             return;
+
+        if (!this.config.EnableMod)
+        {
+            this.Monitor.Log("[MSC-PRE-013] Checkpoint hotkey ignored because the mod is disabled in config.", LogLevel.Trace);
+            return;
+        }
 
         this.Helper.Input.SuppressActiveKeybinds(this.config.SaveKey);
         this.checkpoint.TryStart();
