@@ -1,6 +1,6 @@
 {
-  "gmcm.section-title": "Checkpoint save",
-  "gmcm.paragraph": "Create a daytime checkpoint through Stardew Valley's normal save flow, then ask Multi Save - Continued to create the backup point.",
+  "gmcm.section-title": "Standard checkpoint",
+  "gmcm.paragraph": "Standard Edition: create a daytime checkpoint through Stardew Valley's normal save flow, then ask Multi Save - Continued to create the backup point.",
   "gmcm.option.enable-mod.name": "Enable mod",
   "gmcm.option.enable-mod.tooltip": "Turn the checkpoint hotkey on or off.",
   "gmcm.option.save-key.name": "Save key",

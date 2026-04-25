@@ -1,7 +1,11 @@
-# Multi Save Checkpoint
+# Multi Save Checkpoint - Standard Edition
 
-**Multi Save Checkpoint** is a small companion mod for **Multi Save - Continued**.  
+**Multi Save Checkpoint - Standard Edition** is a small companion mod for **Multi Save - Continued**.  
 It lets you create a safer daytime checkpoint save with one hotkey.
+
+This is the **Standard Edition**. It uses Stardew Valley’s normal save flow. For live QuickSave-based checkpoints, use **Multi Save Checkpoint - QuickSave Edition** instead.
+
+Do not install both editions at the same time unless you intentionally disable one and use separate hotkeys.
 
 This mod is designed for players who want a practical way to protect progress during the day without using a full save-anywhere quickload system.
 
@@ -24,7 +28,7 @@ Later, you can restore that checkpoint through **Multi Save - Continued**.
 
 This is **not** a traditional quicksave / quickload mod.
 
-Multi Save Checkpoint does **not** restore:
+Multi Save Checkpoint - Standard Edition does **not** restore:
 
 - your exact tile
 - your exact second
@@ -58,7 +62,7 @@ That can be more invasive and may conflict with:
 - animations
 - other mods
 
-Multi Save Checkpoint takes a simpler and safer approach:
+Multi Save Checkpoint - Standard Edition takes a simpler and safer approach:
 
 1. use Stardew Valley’s own save flow
 2. wait for the save to finish
@@ -86,7 +90,7 @@ This keeps the mod focused, predictable, and easier to maintain.
 
 ## Good use cases
 
-Multi Save Checkpoint is useful when you want to save progress before:
+Multi Save Checkpoint - Standard Edition is useful when you want to save progress before:
 
 - mining
 - fishing
@@ -100,7 +104,7 @@ Multi Save Checkpoint is useful when you want to save progress before:
 
 ## What it does not do
 
-Multi Save Checkpoint does **not**:
+Multi Save Checkpoint - Standard Edition does **not**:
 
 - quickload
 - restore your exact tile or time
@@ -206,7 +210,7 @@ Before starting a checkpoint, the mod checks for unsafe states such as:
 
 ## SMAPI log codes
 
-Multi Save Checkpoint uses log codes to make troubleshooting easier.
+Multi Save Checkpoint - Standard Edition uses log codes to make troubleshooting easier.
 
 | Code prefix   | Meaning                                     |
 | ------------- | ------------------------------------------- |
