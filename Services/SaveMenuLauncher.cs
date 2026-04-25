@@ -1,3 +1,4 @@
+using System.Reflection;
 using MultiSaveCheckpoint.Infrastructure;
 using StardewModdingAPI;
 using StardewValley;
@@ -10,31 +11,42 @@ internal sealed class SaveMenuLauncher
     private readonly IMonitor monitor;
 
     private Type? saveMenuType;
+    private ConstructorInfo? saveMenuConstructor;
 
     public SaveMenuLauncher(IMonitor monitor)
     {
         this.monitor = monitor;
     }
 
-    public bool IsResolved => this.saveMenuType is not null;
+    public bool IsResolved => this.saveMenuConstructor is not null;
 
     public void Resolve()
     {
         this.saveMenuType = typeof(Game1).Assembly.GetType(ModConstants.SaveMenuTypeName, throwOnError: false);
+        this.saveMenuConstructor = this.saveMenuType?.GetConstructor(
+            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+            binder: null,
+            types: Type.EmptyTypes,
+            modifiers: null
+        );
     }
 
-    public void Open()
+    public IClickableMenu Open()
     {
-        if (this.saveMenuType is null)
-            throw new InvalidOperationException("SaveGameMenu type has not been resolved.");
+        if (this.saveMenuType is null || this.saveMenuConstructor is null)
+            throw new InvalidOperationException("SaveGameMenu type/constructor has not been resolved.");
 
-        this.monitor.Log($"[MSC-SAVE-006] Creating vanilla save menu instance. Type='{this.saveMenuType.FullName}'.", LogLevel.Trace);
+        this.monitor.Log(
+            $"[MSC-SAVE-006] Creating vanilla save menu instance. Type='{this.saveMenuType.FullName}', Constructor='{this.saveMenuConstructor}'.",
+            LogLevel.Trace
+        );
 
-        object? menu = Activator.CreateInstance(this.saveMenuType, nonPublic: true);
+        object? menu = this.saveMenuConstructor.Invoke(parameters: null);
         if (menu is not IClickableMenu clickableMenu)
             throw new InvalidOperationException("SaveGameMenu instance could not be created as an IClickableMenu.");
 
         Game1.activeClickableMenu = clickableMenu;
+        return clickableMenu;
     }
 
     public void LogDiagnostics()

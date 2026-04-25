@@ -6,9 +6,11 @@ namespace MultiSaveCheckpoint.Services;
 
 internal sealed class CheckpointStartGuard
 {
-    private static readonly HashSet<string> KnownIncompatibleModNames = new(StringComparer.OrdinalIgnoreCase)
+    private sealed record IncompatibleModRule(string Label, string? UniqueId, string? LegacyName);
+
+    private static readonly IncompatibleModRule[] KnownIncompatibleMods =
     {
-        "Unlockable Bundles"
+        new(Label: "Unlockable Bundles", UniqueId: ModConstants.UnlockableBundlesUniqueId, LegacyName: "Unlockable Bundles")
     };
 
     private static readonly HashSet<string> KnownIncompatibleRuntimeTypeNames = new(StringComparer.Ordinal)
@@ -25,7 +27,7 @@ internal sealed class CheckpointStartGuard
         this.monitor = monitor;
     }
 
-    public int KnownIncompatibleModCount => KnownIncompatibleModNames.Count;
+    public int KnownIncompatibleModCount => KnownIncompatibleMods.Length;
     public int KnownIncompatibleRuntimeTypeCount => KnownIncompatibleRuntimeTypeNames.Count;
 
     public bool CanStart(out string errorKey)
@@ -50,9 +52,9 @@ internal sealed class CheckpointStartGuard
         if (Game1.eventUp || Game1.CurrentEvent is not null)
             return this.BlockedBy("error.event", $"[MSC-PRE-010] Checkpoint start blocked. Event is active. EventUp={Game1.eventUp}, CurrentEventPresent={Game1.CurrentEvent is not null}.", out errorKey);
 
-        string? incompatibleModName = this.GetKnownIncompatibleLoadedModName();
-        if (incompatibleModName is not null)
-            return this.BlockedBy("error.known-incompatible-mod", $"[MSC-PRE-011] Checkpoint start blocked. Loaded mod is known to break mid-day save serialization. ModName='{incompatibleModName}'.", out errorKey);
+        string? incompatibleModLabel = this.GetKnownIncompatibleLoadedModLabel();
+        if (incompatibleModLabel is not null)
+            return this.BlockedBy("error.known-incompatible-mod", $"[MSC-PRE-011] Checkpoint start blocked. Loaded mod is known to break mid-day save serialization. Mod='{incompatibleModLabel}'.", out errorKey);
 
         string? incompatibleRuntimeType = this.GetKnownIncompatibleRuntimeTypeName();
         if (incompatibleRuntimeType is not null)
@@ -62,12 +64,21 @@ internal sealed class CheckpointStartGuard
         return true;
     }
 
-    public string? GetKnownIncompatibleLoadedModName()
+    public string? GetKnownIncompatibleLoadedModLabel()
     {
         foreach (IManifest manifest in this.helper.ModRegistry.GetAll().Select(mod => mod.Manifest))
         {
-            if (KnownIncompatibleModNames.Contains(manifest.Name))
-                return manifest.Name;
+            foreach (IncompatibleModRule rule in KnownIncompatibleMods)
+            {
+                bool uniqueIdMatch = !string.IsNullOrWhiteSpace(rule.UniqueId)
+                    && string.Equals(manifest.UniqueID, rule.UniqueId, StringComparison.OrdinalIgnoreCase);
+
+                bool legacyNameMatch = !string.IsNullOrWhiteSpace(rule.LegacyName)
+                    && string.Equals(manifest.Name, rule.LegacyName, StringComparison.OrdinalIgnoreCase);
+
+                if (uniqueIdMatch || legacyNameMatch)
+                    return $"{rule.Label} (UniqueID='{manifest.UniqueID}', Name='{manifest.Name}')";
+            }
         }
 
         return null;

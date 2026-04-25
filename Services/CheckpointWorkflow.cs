@@ -3,6 +3,7 @@ using MultiSaveCheckpoint.Infrastructure;
 using MultiSaveCheckpoint.Models;
 using StardewModdingAPI;
 using StardewValley;
+using StardewValley.Menus;
 
 namespace MultiSaveCheckpoint.Services;
 
@@ -17,8 +18,8 @@ internal sealed class CheckpointWorkflow
 
     private CheckpointState state = CheckpointState.Idle;
     private DateTime stateStartedUtc = DateTime.MinValue;
-    private DateTime lastStartAttemptUtc = DateTime.MinValue;
-    private int ticksSinceSaveMenuClosed;
+    private DateTime lastStartedUtc = DateTime.MinValue;
+    private SaveSession? currentSaveSession;
 
     public CheckpointWorkflow(
         IMonitor monitor,
@@ -38,11 +39,6 @@ internal sealed class CheckpointWorkflow
 
     public void TryStart()
     {
-        if (this.IsCoolingDown())
-            return;
-
-        this.lastStartAttemptUtc = DateTime.UtcNow;
-
         if (this.state != CheckpointState.Idle)
         {
             this.monitor.Log(
@@ -52,6 +48,9 @@ internal sealed class CheckpointWorkflow
             this.notifier.Warn("error.already-running");
             return;
         }
+
+        if (this.IsCoolingDown())
+            return;
 
         if (!this.guard.CanStart(out string guardErrorKey))
         {
@@ -72,6 +71,11 @@ internal sealed class CheckpointWorkflow
         if (this.state == CheckpointState.Idle)
             return;
 
+        this.UpdateTrackedSaveMenuLifecycle();
+
+        if (this.TryFinalizeCompletedSave())
+            return;
+
         if (this.DetectFailedVanillaSave())
             return;
 
@@ -89,20 +93,25 @@ internal sealed class CheckpointWorkflow
 
     public void OnVanillaSaveCompleted()
     {
-        if (this.state != CheckpointState.WaitingForVanillaSave)
+        if (this.state != CheckpointState.WaitingForVanillaSave || this.currentSaveSession is null)
         {
             this.monitor.Log(
-                $"[MSC-SAVE-005] Ignoring Saved event because no checkpoint save is waiting. CurrentState='{this.state}', SaveFolder='{DiagnosticContext.CurrentSaveFolder}'.",
+                $"[MSC-SAVE-005] Ignoring Saved event because no tracked checkpoint save is waiting. CurrentState='{this.state}', SaveFolder='{DiagnosticContext.CurrentSaveFolder}'.",
                 LogLevel.Trace
             );
             return;
         }
 
-        this.CreateMultiSaveBackup();
+        this.currentSaveSession.MarkSaved(DateTime.UtcNow);
+        this.monitor.Log(
+            $"[MSC-SAVE-007] Saved event received for the active checkpoint session. SaveFolder='{DiagnosticContext.CurrentSaveFolder}', MenuClosed={this.currentSaveSession.HasClosed}.",
+            LogLevel.Trace
+        );
     }
 
     public void Reset()
     {
+        this.currentSaveSession = null;
         this.SetState(CheckpointState.Idle);
     }
 
@@ -115,7 +124,7 @@ internal sealed class CheckpointWorkflow
     public void LogStartupDetails(string modName, string modVersion)
     {
         bool gmcmLoaded = this.modRegistry.Get(ModConstants.GmcmUniqueId) is not null;
-        string? incompatibleModName = this.guard.GetKnownIncompatibleLoadedModName();
+        string? incompatibleModLabel = this.guard.GetKnownIncompatibleLoadedModLabel();
 
         this.monitor.Log($"[MSC-INIT-001] {modName} {modVersion} loaded.", LogLevel.Info);
         this.monitor.Log($"[MSC-INIT-002] GMCM detected: {gmcmLoaded} (mod id: {ModConstants.GmcmUniqueId})", LogLevel.Trace);
@@ -123,15 +132,15 @@ internal sealed class CheckpointWorkflow
         this.multiSave.LogDiagnostics();
         this.monitor.Log($"[MSC-INIT-006] Current save folder: '{DiagnosticContext.CurrentSaveFolder}'", LogLevel.Trace);
         this.monitor.Log(
-            $"[MSC-INIT-007] Runtime guard configured. KnownIncompatibleMods={this.guard.KnownIncompatibleModCount}, KnownIncompatibleRuntimeTypes={this.guard.KnownIncompatibleRuntimeTypeCount}.",
+            $"[MSC-INIT-007] Runtime guard configured. KnownIncompatibleMods={this.guard.KnownIncompatibleModCount}, KnownIncompatibleRuntimeTypes={this.guard.KnownIncompatibleRuntimeTypeCount}, SaveCompletionGraceMs={(int)ModConstants.SaveCompletionGracePeriod.TotalMilliseconds}.",
             LogLevel.Trace
         );
 
-        if (incompatibleModName is null)
+        if (incompatibleModLabel is null)
             return;
 
         this.monitor.Log(
-            $"[MSC-INIT-008] Known incompatible mod detected at startup. ModName='{incompatibleModName}'. Checkpoint hotkey will be blocked while it is installed.",
+            $"[MSC-INIT-008] Known incompatible mod detected at startup. Mod='{incompatibleModLabel}'. Checkpoint hotkey will be blocked while it is installed.",
             LogLevel.Warn
         );
     }
@@ -140,12 +149,14 @@ internal sealed class CheckpointWorkflow
     {
         try
         {
+            IClickableMenu menuInstance = this.saveMenu.Open();
+            this.currentSaveSession = new SaveSession(menuInstance, DateTime.UtcNow);
+            this.lastStartedUtc = DateTime.UtcNow;
             this.SetState(CheckpointState.WaitingForVanillaSave);
-            this.saveMenu.Open();
 
             this.notifier.Info("message.saving");
             this.monitor.Log(
-                $"[MSC-SAVE-001] Checkpoint started. Opened vanilla SaveGameMenu and waiting for SMAPI Saved event. SaveFolder='{DiagnosticContext.CurrentSaveFolder}'.",
+                $"[MSC-SAVE-001] Checkpoint started. Opened tracked vanilla SaveGameMenu and waiting for Saved event plus menu close. SaveFolder='{DiagnosticContext.CurrentSaveFolder}', MenuType='{menuInstance.GetType().FullName}'.",
                 LogLevel.Info
             );
         }
@@ -165,7 +176,7 @@ internal sealed class CheckpointWorkflow
         if (!this.saveMenu.IsResolved)
         {
             this.monitor.Log(
-                $"[MSC-PRE-002] Checkpoint start blocked. Vanilla save menu type could not be resolved. ExpectedType='{ModConstants.SaveMenuTypeName}', SaveFolder='{DiagnosticContext.CurrentSaveFolder}'.",
+                $"[MSC-PRE-002] Checkpoint start blocked. Vanilla save menu type/constructor could not be resolved. ExpectedType='{ModConstants.SaveMenuTypeName}', SaveFolder='{DiagnosticContext.CurrentSaveFolder}'.",
                 LogLevel.Error
             );
             this.notifier.Warn("error.save-menu-not-found");
@@ -202,7 +213,7 @@ internal sealed class CheckpointWorkflow
         try
         {
             this.monitor.Log(
-                $"[MSC-MS-001] Vanilla save finished. Calling Multi Save - Continued backup hook. SaveFolder='{DiagnosticContext.CurrentSaveFolder}'.",
+                $"[MSC-MS-001] Tracked vanilla save completed. Calling Multi Save - Continued backup hook. SaveFolder='{DiagnosticContext.CurrentSaveFolder}'.",
                 LogLevel.Info
             );
             this.multiSave.CreateBackup();
@@ -235,23 +246,59 @@ internal sealed class CheckpointWorkflow
         }
     }
 
-    private bool DetectFailedVanillaSave()
+    private void UpdateTrackedSaveMenuLifecycle()
     {
-        if (this.state != CheckpointState.WaitingForVanillaSave)
+        if (this.state != CheckpointState.WaitingForVanillaSave || this.currentSaveSession is null)
+            return;
+
+        if (ReferenceEquals(Game1.activeClickableMenu, this.currentSaveSession.MenuInstance))
+            return;
+
+        if (this.currentSaveSession.HasClosed)
+            return;
+
+        this.currentSaveSession.MarkClosed(DateTime.UtcNow);
+        string activeMenuType = Game1.activeClickableMenu?.GetType().FullName ?? "<none>";
+        this.monitor.Log(
+            $"[MSC-SAVE-008] Tracked save menu closed. Waiting for Saved event grace window. SaveFolder='{DiagnosticContext.CurrentSaveFolder}', NextActiveMenu='{activeMenuType}'.",
+            LogLevel.Trace
+        );
+    }
+
+    private bool TryFinalizeCompletedSave()
+    {
+        if (this.state != CheckpointState.WaitingForVanillaSave || this.currentSaveSession is null)
             return false;
 
-        if (Game1.activeClickableMenu is not null)
-        {
-            this.ticksSinceSaveMenuClosed = 0;
-            return false;
-        }
-
-        this.ticksSinceSaveMenuClosed++;
-        if (this.ticksSinceSaveMenuClosed <= ModConstants.SaveFailureGraceTicks)
+        if (!this.currentSaveSession.IsReadyToFinalize)
             return false;
 
         this.monitor.Log(
-            $"[MSC-SAVE-004] Vanilla SaveGameMenu closed but SMAPI Saved event did not fire within the grace period. GraceTicks={ModConstants.SaveFailureGraceTicks}, SaveFolder='{DiagnosticContext.CurrentSaveFolder}'. Common causes: save serialization failed, another mod aborted saving, or the menu was closed unexpectedly.",
+            $"[MSC-SAVE-009] Tracked save session is complete. MenuClosedUtc='{this.currentSaveSession.MenuClosedUtc:O}', SavedEventUtc='{this.currentSaveSession.SavedEventUtc:O}', SaveFolder='{DiagnosticContext.CurrentSaveFolder}'.",
+            LogLevel.Trace
+        );
+
+        this.CreateMultiSaveBackup();
+        return true;
+    }
+
+    private bool DetectFailedVanillaSave()
+    {
+        if (this.state != CheckpointState.WaitingForVanillaSave || this.currentSaveSession is null)
+            return false;
+
+        if (this.currentSaveSession.HasSavedEvent)
+            return false;
+
+        if (!this.currentSaveSession.HasClosed)
+            return false;
+
+        TimeSpan elapsedSinceClose = DateTime.UtcNow - this.currentSaveSession.MenuClosedUtc!.Value;
+        if (elapsedSinceClose < ModConstants.SaveCompletionGracePeriod)
+            return false;
+
+        this.monitor.Log(
+            $"[MSC-SAVE-004] Tracked SaveGameMenu closed but no Saved event arrived in time. GraceMs={(int)ModConstants.SaveCompletionGracePeriod.TotalMilliseconds}, ElapsedSinceCloseMs={(int)elapsedSinceClose.TotalMilliseconds}, SaveFolder='{DiagnosticContext.CurrentSaveFolder}'. Common causes: save serialization failed, another mod aborted saving, or the menu was closed unexpectedly.",
             LogLevel.Warn
         );
 
@@ -262,7 +309,7 @@ internal sealed class CheckpointWorkflow
 
     private bool IsCoolingDown()
     {
-        return DateTime.UtcNow - this.lastStartAttemptUtc < ModConstants.ButtonCooldown;
+        return DateTime.UtcNow - this.lastStartedUtc < ModConstants.ButtonCooldown;
     }
 
     private void SetState(CheckpointState newState)
@@ -270,9 +317,6 @@ internal sealed class CheckpointWorkflow
         CheckpointState oldState = this.state;
         this.state = newState;
         this.stateStartedUtc = DateTime.UtcNow;
-
-        if (newState != CheckpointState.WaitingForVanillaSave)
-            this.ticksSinceSaveMenuClosed = 0;
 
         if (oldState != newState)
             this.monitor.Log($"[MSC-STATE-001] State changed: {oldState} -> {newState}.", LogLevel.Trace);
