@@ -3,11 +3,10 @@
     <TargetFramework>net6.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <LangVersion>latest</LangVersion>
     <AssemblyName>MultiSaveCheckpoint</AssemblyName>
     <RootNamespace>MultiSaveCheckpoint</RootNamespace>
     <ModFolderName>MultiSaveCheckpoint</ModFolderName>
-    <Version>1.1.0</Version>
+    <Version>1.1.1</Version>
   </PropertyGroup>
 
   <ItemGroup>
@@ -19,7 +18,7 @@
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
     <None Update="config.json">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToOutputDirectory>Never</CopyToOutputDirectory>
     </None>
     <None Update="i18n\**\*.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

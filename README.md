@@ -307,20 +307,21 @@ This assumes `StardewValley.targets` is already available in your user directory
 
 ## Source layout
 
-| File / Folder                      | Purpose                            |
-| ---------------------------------- | ---------------------------------- |
-| `ModEntry.cs`                      | Main mod entry point               |
-| `ModConfig.cs`                     | Config model                       |
-| `Infrastructure/ModConstants.cs`   | IDs, constants, timing limits      |
-| `Models/`                          | Small workflow models              |
-| `Services/CheckpointWorkflow.cs`   | Main checkpoint workflow           |
-| `Services/CheckpointStartGuard.cs` | Preflight safety checks            |
-| `Services/SaveMenuLauncher.cs`     | Vanilla save menu reflection       |
-| `Services/MultiSaveIntegration.cs` | Multi Save hook resolution         |
-| `Services/GmcmRegistrar.cs`        | GMCM config UI                     |
-| `Services/PlayerNotifier.cs`       | HUD messages                       |
-| `Services/DiagnosticContext.cs`    | Save folder and diagnostic helpers |
-| `i18n/default.json`                | User-facing text                   |
+| File / Folder                         | Purpose                                             |
+| ------------------------------------- | --------------------------------------------------- |
+| `ModEntry.cs`                         | Main mod entry point                                |
+| `ModConfig.cs`                        | Config model                                        |
+| `Infrastructure/ModConstants.cs`      | IDs, constants, timing limits                       |
+| `Models/`                             | Small workflow models                               |
+| `Services/CheckpointWorkflow.cs`      | Main checkpoint workflow                            |
+| `Services/CheckpointStartGuard.cs`    | Preflight safety checks                             |
+| `Services/SaveMenuLauncher.cs`        | Vanilla save menu reflection                        |
+| `Services/MultiSaveIntegration.cs`    | Multi Save hook resolution                          |
+| `Services/GmcmRegistrar.cs`           | GMCM config UI                                      |
+| `Services/PlayerNotifier.cs`          | HUD messages                                        |
+| `Infrastructure/DiagnosticContext.cs` | Save folder and diagnostic helpers                  |
+| `Services/SaveSessionTracker.cs`      | Tracks the active vanilla save menu and Saved event |
+| `i18n/default.json`                   | User-facing text                                    |
 
 ---
 

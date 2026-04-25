@@ -64,9 +64,9 @@ internal sealed class CheckpointStartGuard
 
         if (config.BlockKnownIncompatibleRuntimeObjects)
         {
-            string? incompatibleRuntimeType = this.GetKnownIncompatibleRuntimeTypeName();
-            if (incompatibleRuntimeType is not null)
-                return this.BlockedBy("error.known-incompatible-runtime", $"[MSC-PRE-012] Checkpoint start blocked. Current world contains a known incompatible runtime object. Type='{incompatibleRuntimeType}'.", out errorKey);
+            string? incompatibleRuntimeObjectLabel = this.GetKnownIncompatibleRuntimeObjectLabel();
+            if (incompatibleRuntimeObjectLabel is not null)
+                return this.BlockedBy("error.known-incompatible-runtime", $"[MSC-PRE-012] Checkpoint start blocked. Current world contains a known incompatible runtime object. Object='{incompatibleRuntimeObjectLabel}'.", out errorKey);
         }
 
         this.monitor.Log($"[MSC-PRE-000] Checkpoint preflight passed. SaveFolder='{DiagnosticContext.CurrentSaveFolder}'.", LogLevel.Trace);
@@ -93,7 +93,7 @@ internal sealed class CheckpointStartGuard
         return null;
     }
 
-    private string? GetKnownIncompatibleRuntimeTypeName()
+    private string? GetKnownIncompatibleRuntimeObjectLabel()
     {
         foreach (GameLocation location in Game1.locations)
         {
@@ -101,7 +101,7 @@ internal sealed class CheckpointStartGuard
             {
                 string? typeName = character.GetType().FullName;
                 if (typeName is not null && KnownIncompatibleRuntimeTypeNames.Contains(typeName))
-                    return typeName;
+                    return $"Type='{typeName}', Location='{location.NameOrUniqueName}', CharacterName='{character.Name}'";
             }
         }
 

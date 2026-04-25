@@ -5,6 +5,13 @@ namespace MultiSaveCheckpoint;
 
 internal sealed class ModConfig
 {
+    public const int MinButtonCooldownMilliseconds = 250;
+    public const int MaxButtonCooldownMilliseconds = 10000;
+    public const int MinSaveTimeoutSeconds = 5;
+    public const int MaxSaveTimeoutSeconds = 120;
+    public const int MinSaveCompletionGraceMilliseconds = 250;
+    public const int MaxSaveCompletionGraceMilliseconds = 10000;
+
     public bool EnableMod { get; set; } = true;
     public KeybindList SaveKey { get; set; } = new(SButton.F6);
     public bool ShowHudMessages { get; set; } = true;
@@ -16,9 +23,19 @@ internal sealed class ModConfig
     public int SaveTimeoutSeconds { get; set; } = 20;
     public int SaveCompletionGraceMilliseconds { get; set; } = 900;
 
-    public TimeSpan ButtonCooldown => TimeSpan.FromMilliseconds(Clamp(this.ButtonCooldownMilliseconds, 250, 10000));
-    public TimeSpan SaveTimeout => TimeSpan.FromSeconds(Clamp(this.SaveTimeoutSeconds, 5, 120));
-    public TimeSpan SaveCompletionGracePeriod => TimeSpan.FromMilliseconds(Clamp(this.SaveCompletionGraceMilliseconds, 250, 10000));
+    public TimeSpan ButtonCooldown => TimeSpan.FromMilliseconds(this.ButtonCooldownMilliseconds);
+    public TimeSpan SaveTimeout => TimeSpan.FromSeconds(this.SaveTimeoutSeconds);
+    public TimeSpan SaveCompletionGracePeriod => TimeSpan.FromMilliseconds(this.SaveCompletionGraceMilliseconds);
+
+    public void Normalize()
+    {
+        if (this.SaveKey is null)
+            this.SaveKey = new KeybindList(SButton.F6);
+
+        this.ButtonCooldownMilliseconds = Clamp(this.ButtonCooldownMilliseconds, MinButtonCooldownMilliseconds, MaxButtonCooldownMilliseconds);
+        this.SaveTimeoutSeconds = Clamp(this.SaveTimeoutSeconds, MinSaveTimeoutSeconds, MaxSaveTimeoutSeconds);
+        this.SaveCompletionGraceMilliseconds = Clamp(this.SaveCompletionGraceMilliseconds, MinSaveCompletionGraceMilliseconds, MaxSaveCompletionGraceMilliseconds);
+    }
 
     private static int Clamp(int value, int min, int max)
     {

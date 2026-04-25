@@ -1,3 +1,4 @@
+using MultiSaveCheckpoint.Infrastructure;
 using MultiSaveCheckpoint.Services;
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
@@ -13,6 +14,8 @@ public sealed class ModEntry : Mod
     public override void Entry(IModHelper helper)
     {
         this.config = helper.ReadConfig<ModConfig>();
+        this.config.Normalize();
+        helper.WriteConfig(this.config);
 
         PlayerNotifier notifier = new(
             shouldShowMessages: () => this.config.ShowHudMessages,
@@ -22,14 +25,15 @@ public sealed class ModEntry : Mod
         CheckpointStartGuard guard = new(helper, this.Monitor, getConfig: () => this.config);
         MultiSaveIntegration multiSave = new(helper.ModRegistry, this.Monitor);
         SaveMenuLauncher saveMenu = new(this.Monitor);
+        SaveSessionTracker saveSessionTracker = new(this.Monitor);
 
         this.checkpoint = new CheckpointWorkflow(
             monitor: this.Monitor,
-            modRegistry: helper.ModRegistry,
             notifier: notifier,
             guard: guard,
             multiSave: multiSave,
             saveMenu: saveMenu,
+            saveSessionTracker: saveSessionTracker,
             getConfig: () => this.config
         );
 
@@ -53,7 +57,9 @@ public sealed class ModEntry : Mod
     {
         this.checkpoint.ResolveExternalHooks();
         this.gmcm.Register();
-        this.checkpoint.LogStartupDetails(this.ModManifest.Name, this.ModManifest.Version.ToString());
+
+        bool gmcmLoaded = this.Helper.ModRegistry.Get(ModConstants.GmcmUniqueId) is not null;
+        this.checkpoint.LogStartupDetails(this.ModManifest.Name, this.ModManifest.Version.ToString(), gmcmLoaded);
     }
 
     private void OnSaveLoaded(object? sender, SaveLoadedEventArgs e)

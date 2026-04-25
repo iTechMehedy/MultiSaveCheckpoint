@@ -51,6 +51,21 @@ internal sealed class SaveMenuLauncher
 
     public void LogDiagnostics()
     {
-        this.monitor.Log($"[MSC-INIT-003] Save menu resolved: {this.IsResolved} (type: {ModConstants.SaveMenuTypeName})", LogLevel.Trace);
+        this.monitor.Log(
+            $"[MSC-INIT-003] Save menu resolved: {this.IsResolved} (type: {ModConstants.SaveMenuTypeName}, constructors: {this.DescribeConstructors()})",
+            this.IsResolved ? LogLevel.Trace : LogLevel.Warn
+        );
+    }
+
+    private string DescribeConstructors()
+    {
+        if (this.saveMenuType is null)
+            return "<type not found>";
+
+        ConstructorInfo[] constructors = this.saveMenuType.GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        if (constructors.Length == 0)
+            return "<none>";
+
+        return string.Join(" | ", constructors.Select(constructor => constructor.ToString()));
     }
 }

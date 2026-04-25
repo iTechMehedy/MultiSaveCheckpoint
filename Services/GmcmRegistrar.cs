@@ -1,5 +1,6 @@
 using MultiSaveCheckpoint.Infrastructure;
 using StardewModdingAPI;
+using StardewModdingAPI.Utilities;
 
 namespace MultiSaveCheckpoint.Services;
 
@@ -33,8 +34,8 @@ internal sealed class GmcmRegistrar
 
         gmcm.Register(
             mod: this.manifest,
-            reset: () => this.setConfig(new ModConfig()),
-            save: () => this.helper.WriteConfig(this.getConfig())
+            reset: this.ResetConfig,
+            save: this.SaveConfig
         );
 
         gmcm.AddSectionTitle(this.manifest, () => this.T("gmcm.section-title"));
@@ -51,7 +52,7 @@ internal sealed class GmcmRegistrar
         gmcm.AddKeybindList(
             mod: this.manifest,
             getValue: () => this.getConfig().SaveKey,
-            setValue: value => this.getConfig().SaveKey = value,
+            setValue: value => this.getConfig().SaveKey = value ?? new KeybindList(SButton.F6),
             name: () => this.T("gmcm.option.save-key.name"),
             tooltip: () => this.T("gmcm.option.save-key.tooltip")
         );
@@ -88,8 +89,8 @@ internal sealed class GmcmRegistrar
             setValue: value => this.getConfig().ButtonCooldownMilliseconds = value,
             name: () => this.T("gmcm.option.button-cooldown.name"),
             tooltip: () => this.T("gmcm.option.button-cooldown.tooltip"),
-            min: 250,
-            max: 10000,
+            min: ModConfig.MinButtonCooldownMilliseconds,
+            max: ModConfig.MaxButtonCooldownMilliseconds,
             interval: 250,
             formatValue: value => $"{value} ms"
         );
@@ -100,8 +101,8 @@ internal sealed class GmcmRegistrar
             setValue: value => this.getConfig().SaveTimeoutSeconds = value,
             name: () => this.T("gmcm.option.save-timeout.name"),
             tooltip: () => this.T("gmcm.option.save-timeout.tooltip"),
-            min: 5,
-            max: 120,
+            min: ModConfig.MinSaveTimeoutSeconds,
+            max: ModConfig.MaxSaveTimeoutSeconds,
             interval: 5,
             formatValue: value => $"{value}s"
         );
@@ -112,11 +113,25 @@ internal sealed class GmcmRegistrar
             setValue: value => this.getConfig().SaveCompletionGraceMilliseconds = value,
             name: () => this.T("gmcm.option.save-grace.name"),
             tooltip: () => this.T("gmcm.option.save-grace.tooltip"),
-            min: 250,
-            max: 10000,
+            min: ModConfig.MinSaveCompletionGraceMilliseconds,
+            max: ModConfig.MaxSaveCompletionGraceMilliseconds,
             interval: 250,
             formatValue: value => $"{value} ms"
         );
+    }
+
+    private void ResetConfig()
+    {
+        ModConfig config = new();
+        config.Normalize();
+        this.setConfig(config);
+    }
+
+    private void SaveConfig()
+    {
+        ModConfig config = this.getConfig();
+        config.Normalize();
+        this.helper.WriteConfig(config);
     }
 
     private string T(string key)
