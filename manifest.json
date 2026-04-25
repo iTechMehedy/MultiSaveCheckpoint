@@ -2,12 +2,12 @@
   "Name": "Multi Save Checkpoint - Standard Edition",
   "Author": "NoobSama101",
   "Version": "%ProjectVersion%",
-  "Description": "Standard Edition: create a daytime checkpoint save with Stardew Valley's normal save flow, then ask Multi Save - Continued to create a backup save point.",
+  "Description": "@StandardEdition: create a daytime checkpoint save with Stardew Valley's normal save flow, then ask Multi Save - Continued to create a backup save point.",
   "UniqueID": "NoobSama101.MultiSaveCheckpoint",
   "EntryDll": "MultiSaveCheckpoint.dll",
   "MinimumApiVersion": "4.5.0",
   "UpdateKeys": [
-    "Nexus:45258"
+    "Nexus:45258@StandardEdition"
   ],
   "Dependencies": [
     {
