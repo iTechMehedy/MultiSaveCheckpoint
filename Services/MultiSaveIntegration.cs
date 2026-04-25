@@ -35,12 +35,17 @@ internal sealed class MultiSaveIntegration
         if (this.backupMethod is null)
             throw new InvalidOperationException("Multi Save - Continued backup method has not been resolved.");
 
+        this.monitor.Log(
+            $"[MSC-MS-005] Invoking Multi Save backup hook. DeclaringType='{this.backupMethod.DeclaringType?.FullName}', Method='{this.backupMethod.Name}'.",
+            LogLevel.Trace
+        );
+
         this.backupMethod.Invoke(obj: null, parameters: Array.Empty<object>());
     }
 
     public void LogDiagnostics()
     {
-        this.monitor.Log($"Multi Save - Continued detected: {this.IsLoaded}", LogLevel.Trace);
-        this.monitor.Log($"Multi Save backup hook resolved: {this.HasBackupHook}", LogLevel.Trace);
+        this.monitor.Log($"[MSC-INIT-004] Multi Save - Continued detected: {this.IsLoaded} (mod id: {ModConstants.MultiSaveUniqueId})", LogLevel.Trace);
+        this.monitor.Log($"[MSC-INIT-005] Multi Save backup hook resolved: {this.HasBackupHook}", LogLevel.Trace);
     }
 }

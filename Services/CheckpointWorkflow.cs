@@ -45,13 +45,17 @@ internal sealed class CheckpointWorkflow
 
         if (this.state != CheckpointState.Idle)
         {
-            this.notifier.Error("error.already-running");
+            this.monitor.Log(
+                $"[MSC-PRE-001] Checkpoint start blocked. CurrentState='{this.state}', ExpectedState='{CheckpointState.Idle}', SaveFolder='{DiagnosticContext.CurrentSaveFolder}'.",
+                LogLevel.Warn
+            );
+            this.notifier.Warn("error.already-running");
             return;
         }
 
         if (!this.guard.CanStart(out string guardErrorKey))
         {
-            this.notifier.Error(guardErrorKey);
+            this.notifier.Warn(guardErrorKey);
             return;
         }
 
@@ -71,18 +75,28 @@ internal sealed class CheckpointWorkflow
         if (this.DetectFailedVanillaSave())
             return;
 
-        if (DateTime.UtcNow - this.stateStartedUtc < ModConstants.SaveTimeout)
+        TimeSpan elapsed = DateTime.UtcNow - this.stateStartedUtc;
+        if (elapsed < ModConstants.SaveTimeout)
             return;
 
-        this.monitor.Log($"Checkpoint save timed out while in state '{this.state}'. Resetting internal state.", LogLevel.Warn);
-        this.notifier.Error("error.timeout");
+        this.monitor.Log(
+            $"[MSC-SAVE-003] Checkpoint timeout. State='{this.state}', ElapsedMs={(int)elapsed.TotalMilliseconds}, TimeoutMs={(int)ModConstants.SaveTimeout.TotalMilliseconds}, SaveFolder='{DiagnosticContext.CurrentSaveFolder}'. Resetting workflow state.",
+            LogLevel.Warn
+        );
+        this.notifier.Warn("error.timeout");
         this.Reset();
     }
 
     public void OnVanillaSaveCompleted()
     {
         if (this.state != CheckpointState.WaitingForVanillaSave)
+        {
+            this.monitor.Log(
+                $"[MSC-SAVE-005] Ignoring Saved event because no checkpoint save is waiting. CurrentState='{this.state}', SaveFolder='{DiagnosticContext.CurrentSaveFolder}'.",
+                LogLevel.Trace
+            );
             return;
+        }
 
         this.CreateMultiSaveBackup();
     }
@@ -103,16 +117,21 @@ internal sealed class CheckpointWorkflow
         bool gmcmLoaded = this.modRegistry.Get(ModConstants.GmcmUniqueId) is not null;
         string? incompatibleModName = this.guard.GetKnownIncompatibleLoadedModName();
 
-        this.monitor.Log($"{modName} {modVersion} loaded.", LogLevel.Info);
-        this.monitor.Log($"GMCM detected: {gmcmLoaded}", LogLevel.Trace);
+        this.monitor.Log($"[MSC-INIT-001] {modName} {modVersion} loaded.", LogLevel.Info);
+        this.monitor.Log($"[MSC-INIT-002] GMCM detected: {gmcmLoaded} (mod id: {ModConstants.GmcmUniqueId})", LogLevel.Trace);
         this.saveMenu.LogDiagnostics();
         this.multiSave.LogDiagnostics();
+        this.monitor.Log($"[MSC-INIT-006] Current save folder: '{DiagnosticContext.CurrentSaveFolder}'", LogLevel.Trace);
+        this.monitor.Log(
+            $"[MSC-INIT-007] Runtime guard configured. KnownIncompatibleMods={this.guard.KnownIncompatibleModCount}, KnownIncompatibleRuntimeTypes={this.guard.KnownIncompatibleRuntimeTypeCount}.",
+            LogLevel.Trace
+        );
 
         if (incompatibleModName is null)
             return;
 
         this.monitor.Log(
-            $"Known incompatible mod detected for mid-day checkpoint saving: {incompatibleModName}. Checkpoint hotkey will be blocked while it is installed.",
+            $"[MSC-INIT-008] Known incompatible mod detected at startup. ModName='{incompatibleModName}'. Checkpoint hotkey will be blocked while it is installed.",
             LogLevel.Warn
         );
     }
@@ -125,12 +144,18 @@ internal sealed class CheckpointWorkflow
             this.saveMenu.Open();
 
             this.notifier.Info("message.saving");
-            this.monitor.Log("Opened the vanilla save menu for a checkpoint save.", LogLevel.Info);
+            this.monitor.Log(
+                $"[MSC-SAVE-001] Checkpoint started. Opened vanilla SaveGameMenu and waiting for SMAPI Saved event. SaveFolder='{DiagnosticContext.CurrentSaveFolder}'.",
+                LogLevel.Info
+            );
         }
         catch (Exception ex)
         {
-            this.monitor.Log($"Failed to open the vanilla save menu: {ex}", LogLevel.Error);
-            this.notifier.Error("error.open-save-menu");
+            this.monitor.Log(
+                $"[MSC-SAVE-002] Failed to open vanilla SaveGameMenu. SaveFolder='{DiagnosticContext.CurrentSaveFolder}'. Exception: {ex}",
+                LogLevel.Error
+            );
+            this.notifier.Warn("error.open-save-menu");
             this.Reset();
         }
     }
@@ -139,22 +164,31 @@ internal sealed class CheckpointWorkflow
     {
         if (!this.saveMenu.IsResolved)
         {
-            this.monitor.Log("Could not find StardewValley.Menus.SaveGameMenu. The game may have changed its save UI internals.", LogLevel.Error);
-            this.notifier.Error("error.save-menu-not-found");
+            this.monitor.Log(
+                $"[MSC-PRE-002] Checkpoint start blocked. Vanilla save menu type could not be resolved. ExpectedType='{ModConstants.SaveMenuTypeName}', SaveFolder='{DiagnosticContext.CurrentSaveFolder}'.",
+                LogLevel.Error
+            );
+            this.notifier.Warn("error.save-menu-not-found");
             return false;
         }
 
         if (!this.multiSave.IsLoaded)
         {
-            this.monitor.Log("Required dependency recon88.MultiSave is not loaded.", LogLevel.Error);
-            this.notifier.Error("error.multisave-not-loaded");
+            this.monitor.Log(
+                $"[MSC-PRE-003] Checkpoint start blocked. Required dependency is missing. ExpectedModId='{ModConstants.MultiSaveUniqueId}', SaveFolder='{DiagnosticContext.CurrentSaveFolder}'.",
+                LogLevel.Error
+            );
+            this.notifier.Warn("error.multisave-not-loaded");
             return false;
         }
 
         if (!this.multiSave.HasBackupHook)
         {
-            this.monitor.Log("Could not find Multi Save - Continued's internal backup method. Make sure the installed version is supported.", LogLevel.Error);
-            this.notifier.Error("error.multisave-hook-missing");
+            this.monitor.Log(
+                $"[MSC-PRE-004] Checkpoint start blocked. Multi Save backup hook could not be resolved. ExpectedType='{ModConstants.MultiSaveTypeName}', Method='SaveBackup', LoadedModPresent={this.multiSave.IsLoaded}, SaveFolder='{DiagnosticContext.CurrentSaveFolder}'.",
+                LogLevel.Error
+            );
+            this.notifier.Warn("error.multisave-hook-missing");
             return false;
         }
 
@@ -167,20 +201,33 @@ internal sealed class CheckpointWorkflow
 
         try
         {
-            this.monitor.Log("Vanilla save finished. Asking Multi Save - Continued to create a backup save point.", LogLevel.Info);
+            this.monitor.Log(
+                $"[MSC-MS-001] Vanilla save finished. Calling Multi Save - Continued backup hook. SaveFolder='{DiagnosticContext.CurrentSaveFolder}'.",
+                LogLevel.Info
+            );
             this.multiSave.CreateBackup();
+            this.monitor.Log(
+                $"[MSC-MS-002] Multi Save backup hook completed. SaveFolder='{DiagnosticContext.CurrentSaveFolder}'.",
+                LogLevel.Info
+            );
             this.notifier.Info("message.created");
         }
         catch (TargetInvocationException ex)
         {
             Exception root = ex.InnerException ?? ex;
-            this.monitor.Log($"Checkpoint backup failed: {root}", LogLevel.Error);
-            this.notifier.Error("error.multisave-backup");
+            this.monitor.Log(
+                $"[MSC-MS-003] Multi Save backup hook threw. SaveFolder='{DiagnosticContext.CurrentSaveFolder}'. RootException: {root}",
+                LogLevel.Error
+            );
+            this.notifier.Warn("error.multisave-backup");
         }
         catch (Exception ex)
         {
-            this.monitor.Log($"Checkpoint backup failed: {ex}", LogLevel.Error);
-            this.notifier.Error("error.multisave-backup");
+            this.monitor.Log(
+                $"[MSC-MS-004] Multi Save backup failed before or during invocation. SaveFolder='{DiagnosticContext.CurrentSaveFolder}'. Exception: {ex}",
+                LogLevel.Error
+            );
+            this.notifier.Warn("error.multisave-backup");
         }
         finally
         {
@@ -204,12 +251,11 @@ internal sealed class CheckpointWorkflow
             return false;
 
         this.monitor.Log(
-            "Vanilla save menu closed and the Saved event did not fire within the grace period. " +
-            "The checkpoint save likely failed because another mod blocked serialization.",
+            $"[MSC-SAVE-004] Vanilla SaveGameMenu closed but SMAPI Saved event did not fire within the grace period. GraceTicks={ModConstants.SaveFailureGraceTicks}, SaveFolder='{DiagnosticContext.CurrentSaveFolder}'. Common causes: save serialization failed, another mod aborted saving, or the menu was closed unexpectedly.",
             LogLevel.Warn
         );
 
-        this.notifier.Error("error.save-failed");
+        this.notifier.Warn("error.save-failed");
         this.Reset();
         return true;
     }
@@ -221,10 +267,14 @@ internal sealed class CheckpointWorkflow
 
     private void SetState(CheckpointState newState)
     {
+        CheckpointState oldState = this.state;
         this.state = newState;
         this.stateStartedUtc = DateTime.UtcNow;
 
         if (newState != CheckpointState.WaitingForVanillaSave)
             this.ticksSinceSaveMenuClosed = 0;
+
+        if (oldState != newState)
+            this.monitor.Log($"[MSC-STATE-001] State changed: {oldState} -> {newState}.", LogLevel.Trace);
     }
 }

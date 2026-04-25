@@ -1,3 +1,4 @@
+using MultiSaveCheckpoint.Infrastructure;
 using StardewModdingAPI;
 using StardewValley;
 
@@ -24,50 +25,40 @@ internal sealed class CheckpointStartGuard
         this.monitor = monitor;
     }
 
+    public int KnownIncompatibleModCount => KnownIncompatibleModNames.Count;
+    public int KnownIncompatibleRuntimeTypeCount => KnownIncompatibleRuntimeTypeNames.Count;
+
     public bool CanStart(out string errorKey)
     {
         errorKey = string.Empty;
 
         if (!Context.IsMainPlayer)
-            return BlockedBy("error.host-only", out errorKey);
+            return this.BlockedBy("error.host-only", "[MSC-PRE-005] Checkpoint start blocked. In multiplayer, only the host/main player can create checkpoint saves.", out errorKey);
 
         if (Game1.activeClickableMenu is not null)
-            return BlockedBy("error.close-menus", out errorKey);
+            return this.BlockedBy("error.close-menus", $"[MSC-PRE-006] Checkpoint start blocked. Another menu is already open. ActiveMenuType='{Game1.activeClickableMenu.GetType().FullName}'.", out errorKey);
 
         if (Game1.currentMinigame is not null)
-            return BlockedBy("error.minigame", out errorKey);
+            return this.BlockedBy("error.minigame", $"[MSC-PRE-007] Checkpoint start blocked. A minigame is active. MinigameType='{Game1.currentMinigame.GetType().FullName}'.", out errorKey);
 
         if (Game1.dialogueUp)
-            return BlockedBy("error.dialogue", out errorKey);
+            return this.BlockedBy("error.dialogue", "[MSC-PRE-008] Checkpoint start blocked. Dialogue is currently open.", out errorKey);
 
         if (Game1.fadeToBlack)
-            return BlockedBy("error.fade", out errorKey);
+            return this.BlockedBy("error.fade", "[MSC-PRE-009] Checkpoint start blocked. Screen transition/fade is active.", out errorKey);
 
         if (Game1.eventUp || Game1.CurrentEvent is not null)
-            return BlockedBy("error.event", out errorKey);
+            return this.BlockedBy("error.event", $"[MSC-PRE-010] Checkpoint start blocked. Event is active. EventUp={Game1.eventUp}, CurrentEventPresent={Game1.CurrentEvent is not null}.", out errorKey);
 
         string? incompatibleModName = this.GetKnownIncompatibleLoadedModName();
         if (incompatibleModName is not null)
-        {
-            this.monitor.Log(
-                $"Checkpoint saving was blocked because the loaded mod '{incompatibleModName}' is known to break mid-day save serialization.",
-                LogLevel.Warn
-            );
-
-            return BlockedBy("error.known-incompatible-mod", out errorKey);
-        }
+            return this.BlockedBy("error.known-incompatible-mod", $"[MSC-PRE-011] Checkpoint start blocked. Loaded mod is known to break mid-day save serialization. ModName='{incompatibleModName}'.", out errorKey);
 
         string? incompatibleRuntimeType = this.GetKnownIncompatibleRuntimeTypeName();
         if (incompatibleRuntimeType is not null)
-        {
-            this.monitor.Log(
-                $"Checkpoint saving was blocked because the current world contains the known incompatible runtime type '{incompatibleRuntimeType}'.",
-                LogLevel.Warn
-            );
+            return this.BlockedBy("error.known-incompatible-runtime", $"[MSC-PRE-012] Checkpoint start blocked. Current world contains a known incompatible runtime object. Type='{incompatibleRuntimeType}'.", out errorKey);
 
-            return BlockedBy("error.known-incompatible-runtime", out errorKey);
-        }
-
+        this.monitor.Log($"[MSC-PRE-000] Checkpoint preflight passed. SaveFolder='{DiagnosticContext.CurrentSaveFolder}'.", LogLevel.Trace);
         return true;
     }
 
@@ -97,9 +88,10 @@ internal sealed class CheckpointStartGuard
         return null;
     }
 
-    private static bool BlockedBy(string errorKey, out string key)
+    private bool BlockedBy(string key, string reason, out string errorKey)
     {
-        key = errorKey;
+        errorKey = key;
+        this.monitor.Log($"{reason} SaveFolder='{DiagnosticContext.CurrentSaveFolder}'.", LogLevel.Warn);
         return false;
     }
 }

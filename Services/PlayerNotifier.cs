@@ -18,9 +18,14 @@ internal sealed class PlayerNotifier
         this.Show(translationKey, HUDMessage.newQuest_type);
     }
 
-    public void Error(string translationKey)
+    public void Warn(string translationKey)
     {
         this.Show(translationKey, HUDMessage.error_type);
+    }
+
+    public void Error(string translationKey)
+    {
+        this.Warn(translationKey);
     }
 
     private void Show(string translationKey, int messageType)
