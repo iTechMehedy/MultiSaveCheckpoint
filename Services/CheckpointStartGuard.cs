@@ -37,6 +37,9 @@ internal sealed class CheckpointStartGuard
         errorKey = string.Empty;
         ModConfig config = this.getConfig();
 
+        if (!Context.IsWorldReady)
+            return this.BlockedBy("error.world-not-ready", "[MSC-PRE-014] Checkpoint start blocked. No save is currently loaded.", out errorKey);
+
         if (!Context.IsMainPlayer)
             return this.BlockedBy("error.host-only", "[MSC-PRE-005] Checkpoint start blocked. In multiplayer, only the host/main player can create checkpoint saves.", out errorKey);
 

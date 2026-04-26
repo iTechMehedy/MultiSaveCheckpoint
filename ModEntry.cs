@@ -66,11 +66,13 @@ public sealed class ModEntry : Mod
     {
         this.checkpoint.ResolveExternalHooks();
         this.checkpoint.Reset();
+        this.checkpoint.ResetAutomaticBackupTimer();
     }
 
     private void OnReturnedToTitle(object? sender, ReturnedToTitleEventArgs e)
     {
         this.checkpoint.Reset();
+        this.checkpoint.ClearAutomaticBackupTimer();
     }
 
     private void OnUpdateTicked(object? sender, UpdateTickedEventArgs e)

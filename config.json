@@ -2,6 +2,8 @@
   "EnableMod": true,
   "SaveKey": "F6",
   "ShowHudMessages": true,
+  "EnableAutomaticBackups": false,
+  "AutomaticBackupIntervalMinutes": 5,
   "BlockKnownIncompatibleMods": true,
   "BlockKnownIncompatibleRuntimeObjects": true,
   "ButtonCooldownMilliseconds": 1500,

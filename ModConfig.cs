@@ -11,10 +11,15 @@ internal sealed class ModConfig
     public const int MaxSaveTimeoutSeconds = 120;
     public const int MinSaveCompletionGraceMilliseconds = 250;
     public const int MaxSaveCompletionGraceMilliseconds = 10000;
+    public const int MinAutomaticBackupIntervalMinutes = 2;
+    public const int MaxAutomaticBackupIntervalMinutes = 15;
 
     public bool EnableMod { get; set; } = true;
     public KeybindList SaveKey { get; set; } = new(SButton.F6);
     public bool ShowHudMessages { get; set; } = true;
+
+    public bool EnableAutomaticBackups { get; set; } = false;
+    public int AutomaticBackupIntervalMinutes { get; set; } = 5;
 
     public bool BlockKnownIncompatibleMods { get; set; } = true;
     public bool BlockKnownIncompatibleRuntimeObjects { get; set; } = true;
@@ -26,6 +31,7 @@ internal sealed class ModConfig
     public TimeSpan ButtonCooldown => TimeSpan.FromMilliseconds(this.ButtonCooldownMilliseconds);
     public TimeSpan SaveTimeout => TimeSpan.FromSeconds(this.SaveTimeoutSeconds);
     public TimeSpan SaveCompletionGracePeriod => TimeSpan.FromMilliseconds(this.SaveCompletionGraceMilliseconds);
+    public TimeSpan AutomaticBackupInterval => TimeSpan.FromMinutes(this.AutomaticBackupIntervalMinutes);
 
     public void Normalize()
     {
@@ -35,6 +41,7 @@ internal sealed class ModConfig
         this.ButtonCooldownMilliseconds = Clamp(this.ButtonCooldownMilliseconds, MinButtonCooldownMilliseconds, MaxButtonCooldownMilliseconds);
         this.SaveTimeoutSeconds = Clamp(this.SaveTimeoutSeconds, MinSaveTimeoutSeconds, MaxSaveTimeoutSeconds);
         this.SaveCompletionGraceMilliseconds = Clamp(this.SaveCompletionGraceMilliseconds, MinSaveCompletionGraceMilliseconds, MaxSaveCompletionGraceMilliseconds);
+        this.AutomaticBackupIntervalMinutes = Clamp(this.AutomaticBackupIntervalMinutes, MinAutomaticBackupIntervalMinutes, MaxAutomaticBackupIntervalMinutes);
     }
 
     private static int Clamp(int value, int min, int max)

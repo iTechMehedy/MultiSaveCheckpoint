@@ -65,6 +65,28 @@ internal sealed class GmcmRegistrar
             tooltip: () => this.T("gmcm.option.show-hud.tooltip")
         );
 
+        gmcm.AddSectionTitle(this.manifest, () => this.T("gmcm.auto-section-title"));
+
+        gmcm.AddBoolOption(
+            mod: this.manifest,
+            getValue: () => this.getConfig().EnableAutomaticBackups,
+            setValue: value => this.getConfig().EnableAutomaticBackups = value,
+            name: () => this.T("gmcm.option.enable-auto-backups.name"),
+            tooltip: () => this.T("gmcm.option.enable-auto-backups.tooltip")
+        );
+
+        gmcm.AddNumberOption(
+            mod: this.manifest,
+            getValue: () => this.getConfig().AutomaticBackupIntervalMinutes,
+            setValue: value => this.getConfig().AutomaticBackupIntervalMinutes = value,
+            name: () => this.T("gmcm.option.auto-backup-interval.name"),
+            tooltip: () => this.T("gmcm.option.auto-backup-interval.tooltip"),
+            min: ModConfig.MinAutomaticBackupIntervalMinutes,
+            max: ModConfig.MaxAutomaticBackupIntervalMinutes,
+            interval: 1,
+            formatValue: value => $"{value} min"
+        );
+
         gmcm.AddSectionTitle(this.manifest, () => this.T("gmcm.advanced-section-title"));
 
         gmcm.AddBoolOption(
